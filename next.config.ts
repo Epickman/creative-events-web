@@ -1,16 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Un solo dominio canónico: www.crve-events.com redirige a crve-events.com
-  // para que Google no indexe las dos versiones como contenido duplicado.
+  // El dominio canónico es www.crve-events.com: crve-events.com → www lo
+  // hace Vercel (configuración de dominios). No redirigir www → crve-events.com
+  // acá, porque junto con la de Vercel arma un bucle y no abre nada.
   async redirects() {
     return [
-      {
-        source: "/:path*",
-        has: [{ type: "host", value: "www.crve-events.com" }],
-        destination: "https://crve-events.com/:path*",
-        permanent: true,
-      },
       // El link viejo de la política de privacidad tenía tilde
       // (/política-de-privacidad); el slug real va sin tilde.
       {
