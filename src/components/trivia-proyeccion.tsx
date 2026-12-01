@@ -3,7 +3,7 @@
 // Pantalla grande de la trivia (proyector / TV). Solo lee de la base: sigue
 // el estado en vivo que maneja Staff desde la app (eventos/{id}/trivia/vivo)
 // y muestra la pregunta, la cuenta regresiva, cuánta gente respondió, el
-// resultado de cada opción, el ranking y el ganador.
+// resultado de cada opción, el ranking y los ganadores (podio + finalistas).
 import { onValue, ref } from "firebase/database";
 import { useEffect, useState } from "react";
 import { database } from "@/lib/firebase";
@@ -24,6 +24,7 @@ type Vivo = {
   correcta?: number | null;
   conteo?: number[] | null;
   ganador?: { key: string; nombre: string; puntos: number } | null;
+  ganadores?: { key: string; nombre: string; grupo?: string | null; puntos: number }[] | null;
 };
 type Puntaje = { key: string; nombre: string; grupo?: string | null; puntos: number; tiempo: number };
 type Finalista = { key: string; nombre: string; grupo?: string | null; puntos: number };
@@ -84,7 +85,8 @@ export function TriviaProyeccion({ eventoId }: { eventoId: string }) {
       style={{ backgroundColor: t.fondo, backgroundImage: t.brillo, color: t.texto }}
     >
       <header className="flex items-center justify-between px-[4vw] py-[2.5vh] text-[2.2vh] font-semibold uppercase tracking-[0.3em]" style={{ color: t.suave }}>
-        <span className="text-[4.5vh] font-black tracking-[0.12em] text-white normal-case">{t.marca}</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/ytec-blanco.svg" alt={t.marca} className="h-[5vh] w-auto" />
         <span>{vivo?.ronda ? `Trivia · ${nombreRonda(vivo.ronda)}` : "Trivia"}</span>
       </header>
       <main className="flex flex-1 flex-col items-center justify-center px-[4vw] pb-[4vh]">
@@ -108,7 +110,8 @@ function Contenido({ vivo, restante, respondieron, finalistas, puntajes }: {
   if (!vivo?.ronda) {
     return (
       <div className="text-center">
-        <p className="mb-[2vh] text-[20vh] font-black leading-none tracking-[0.08em] text-white" style={{ textShadow: `0 0 6vh ${t.acento}` }}>{t.marca}</p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/ytec-blanco.svg" alt={t.marca} className="mx-auto mb-[4vh] h-[18vh] w-auto" style={{ filter: `drop-shadow(0 0 4vh ${t.acento})` }} />
         <p className="text-[8vh] font-bold leading-none tracking-[0.3em]" style={{ color: t.acento }}>TRIVIA</p>
         <p className="mt-[3vh] text-[3.5vh]">Abrí la app, entrá a tu pase y tocá <b>TRIVIA</b> para ver tu grupo.</p>
       </div>
@@ -116,12 +119,49 @@ function Contenido({ vivo, restante, respondieron, finalistas, puntajes }: {
   }
 
   if (vivo.fase === "ganador") {
+    // Todos los finalistas en orden: podio (2º · 1º · 3º) y abajo el resto.
+    // Si el estado es de una versión vieja de la app (solo `ganador`), se usa ese.
+    const lista = vivo.ganadores ?? (vivo.ganador ? [vivo.ganador] : []);
+    const podio = [1, 0, 2].filter((i) => lista[i]);
+    const resto = lista.slice(3);
+    const ALTURA = ["16vh", "11vh", "7vh"];
+    const MEDALLA = ["🥇", "🥈", "🥉"];
     return (
-      <div className="text-center">
-        <p className="text-[16vh] leading-none">🏆</p>
-        <p className="mt-[2vh] text-[3.5vh] uppercase tracking-[0.3em]" style={{ color: t.suave }}>Ganador de la trivia</p>
-        <p className="mt-[2vh] animate-pulse text-[11vh] font-bold leading-tight text-white" style={{ textShadow: `0 0 5vh ${t.acento}` }}>{vivo.ganador?.nombre ?? "—"}</p>
-        {vivo.ganador && <p className="mt-[2vh] text-[4vh]">{vivo.ganador.puntos} puntos</p>}
+      <div className="flex w-full flex-col items-center text-center">
+        <p className="text-[3.5vh] uppercase tracking-[0.3em]" style={{ color: t.suave }}>Ganadores de la trivia</p>
+        <div className="mt-[3vh] flex items-end justify-center gap-[2vw]">
+          {podio.map((i) => (
+            <div key={lista[i].key} className="flex w-[28vw] flex-col items-center">
+              <p className="text-[6vh] leading-none">{MEDALLA[i]}</p>
+              <p
+                className={`mt-[1vh] font-bold leading-tight text-white ${i === 0 ? "animate-pulse text-[5.5vh]" : "text-[4vh]"}`}
+                style={i === 0 ? { textShadow: `0 0 4vh ${t.acento}` } : undefined}
+              >
+                {lista[i].nombre}
+              </p>
+              <p className="mt-[0.5vh] text-[3vh] font-semibold" style={{ color: t.destacado }}>{lista[i].puntos} pts</p>
+              <div
+                className="mt-[1.5vh] flex w-full items-start justify-center rounded-t-[1.5vh] pt-[1vh] text-[5vh] font-black text-white"
+                style={{ height: ALTURA[i], backgroundColor: i === 0 ? t.acento : "rgba(0,178,198,0.25)" }}
+              >
+                {i + 1}
+              </div>
+            </div>
+          ))}
+        </div>
+        {resto.length > 0 && (
+          <div className="mt-[3vh] grid w-full max-w-[80vw] grid-flow-col gap-x-[3vw] gap-y-[1vh] text-left text-[2.8vh]"
+            style={{ gridTemplateRows: `repeat(${Math.min(resto.length, 4)}, auto)` }}>
+            {resto.map((g, j) => (
+              <div key={g.key} className="flex items-baseline gap-[1vw]">
+                <span className="w-[3vw] text-right font-bold" style={{ color: t.suave }}>{j + 4}º</span>
+                <span className="flex-1 truncate text-white">{g.nombre}</span>
+                <span className="font-semibold" style={{ color: t.destacado }}>{g.puntos}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        {lista.length === 0 && <p className="mt-[4vh] text-[6vh] text-white">—</p>}
       </div>
     );
   }
