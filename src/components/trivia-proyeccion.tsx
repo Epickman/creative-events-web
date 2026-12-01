@@ -27,7 +27,11 @@ type Vivo = {
   ganadores?: { key: string; nombre: string; grupo?: string | null; puntos: number }[] | null;
 };
 type Puntaje = { key: string; nombre: string; grupo?: string | null; puntos: number; tiempo: number };
-type Finalista = { key: string; nombre: string; grupo?: string | null; puntos: number };
+type Finalista = { key: string; nombre: string; grupo?: string | null; puntos: number; numero?: number };
+
+// Cada voto del público suma esto a un finalista (igual que PUNTOS_VOTO en
+// utils/trivia.ts de la app: si se cambia uno, cambiar el otro).
+const PUNTOS_VOTO = 10;
 
 const FORMAS = ["▲", "●", "■", "★"];
 
@@ -62,6 +66,13 @@ export function TriviaProyeccion({ eventoId }: { eventoId: string }) {
     vivo?.ronda && vivo.preguntaId ? `${base}/trivia/respuestas/${vivo.ronda}/${vivo.preguntaId}` : null,
     {},
   );
+  // votos/{preguntaId}/{invitado} = { f: finalista }: el público vota un número
+  // en cada pregunta de la final.
+  const votosData = useValor<Record<string, Record<string, { f?: string }>>>(vivo?.ronda === "final" ? `${base}/trivia/votos` : null, {});
+  const votos: Record<string, number> = {};
+  Object.values(votosData).forEach((dePregunta) =>
+    Object.values(dePregunta ?? {}).forEach((v) => { if (v?.f) votos[v.f] = (votos[v.f] ?? 0) + 1; }),
+  );
   const puntajesData = useValor<Record<string, Omit<Puntaje, "key">>>(
     vivo?.ronda && vivo.fase === "ranking" ? `${base}/trivia/puntajes/${vivo.ronda}` : null,
     {},
@@ -94,9 +105,14 @@ export function TriviaProyeccion({ eventoId }: { eventoId: string }) {
           vivo={vivo}
           restante={restante}
           respondieron={Object.keys(respuestas).length}
-          finalistas={Object.values(finalistas)}
+          finalistas={Object.values(finalistas)
+            .sort((a, b) => (a.numero ?? 999) - (b.numero ?? 999) || b.puntos - a.puntos)
+            .map((f, i) => ({ ...f, numero: f.numero ?? i + 1 }))}
+          votos={votos}
           puntajes={Object.entries(puntajesData)
             .map(([key, v]) => ({ key, ...v }))
+            // En la final, los votos del público suman al puntaje.
+            .map((p) => (vivo?.ronda === "final" ? { ...p, puntos: (p.puntos ?? 0) + (votos[p.key] ?? 0) * PUNTOS_VOTO } : p))
             .sort((a, b) => b.puntos - a.puntos || a.tiempo - b.tiempo)}
         />
       </main>
@@ -104,8 +120,8 @@ export function TriviaProyeccion({ eventoId }: { eventoId: string }) {
   );
 }
 
-function Contenido({ vivo, restante, respondieron, finalistas, puntajes }: {
-  vivo: Vivo | null; restante: number; respondieron: number; finalistas: Finalista[]; puntajes: Puntaje[];
+function Contenido({ vivo, restante, respondieron, finalistas, puntajes, votos = {} }: {
+  vivo: Vivo | null; restante: number; respondieron: number; finalistas: Finalista[]; puntajes: Puntaje[]; votos?: Record<string, number>;
 }) {
   if (!vivo?.ronda) {
     return (
@@ -173,11 +189,18 @@ function Contenido({ vivo, restante, respondieron, finalistas, puntajes }: {
         <p className="text-[4vh] uppercase tracking-[0.3em]" style={{ color: t.acento }}>{esFinal ? "Llegó la" : "¡Empieza la trivia!"}</p>
         <p className="text-[18vh] font-bold leading-none text-white">{esFinal ? "Final" : "Juegan todos"}</p>
         {esFinal ? (
-          <div className="mx-auto mt-[4vh] grid max-w-[80vw] grid-cols-2 gap-x-[4vw] gap-y-[1.2vh] text-left text-[3.2vh]">
-            {[...finalistas].sort((a, b) => b.puntos - a.puntos).map((f) => (
-              <p key={f.key} className="truncate">• {f.nombre} <span style={{ color: t.suave }}>({f.grupo})</span></p>
-            ))}
-          </div>
+          <>
+            <div className="mx-auto mt-[4vh] grid max-w-[85vw] grid-cols-2 gap-x-[4vw] gap-y-[1.2vh] text-left text-[3.2vh]">
+              {finalistas.map((f) => (
+                <div key={f.key} className="flex items-center gap-[1.2vw]">
+                  <span className="flex h-[5vh] w-[5vh] shrink-0 items-center justify-center rounded-full text-[2.8vh] font-black text-white" style={{ backgroundColor: t.acento }}>{f.numero}</span>
+                  <span className="flex-1 truncate text-white">{f.nombre}</span>
+                  <span className="text-[2.6vh] font-semibold" style={{ color: t.destacado }}>♥ {votos[f.key] ?? 0}</span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-[4vh] text-[3.2vh]">¿No clasificaste? <b>En cada pregunta, votá el número de tu finalista</b> desde la app: cada voto le suma {PUNTOS_VOTO} puntos.</p>
+          </>
         ) : (
           <p className="mt-[3vh] text-[4vh]">Abran la app, entren a su pase y toquen <b>TRIVIA</b>. ¡La primera pregunta está por salir!</p>
         )}
@@ -199,6 +222,7 @@ function Contenido({ vivo, restante, respondieron, finalistas, puntajes }: {
               <span className="w-[4vw] font-bold">{i + 1}</span>
               <span className="flex-1 truncate">{p.nombre}</span>
               {vivo.ronda === "final" ? null : <span className="text-[2.6vh]" style={{ color: t.suave }}>{p.grupo}</span>}
+              {vivo.ronda === "final" && !!votos[p.key] && <span className="text-[2.6vh]" style={{ color: i === 0 ? "#fff" : t.destacado }}>♥ {votos[p.key]}</span>}
               <span className="font-bold">{p.puntos}</span>
             </li>
           ))}
@@ -258,6 +282,24 @@ function Contenido({ vivo, restante, respondieron, finalistas, puntajes }: {
           );
         })}
       </div>
+      {/* En la final, el público vota por número desde la app (sin nombres):
+          acá se ve quién es cada número y cuántos votos lleva. */}
+      {vivo.ronda === "final" && finalistas.length > 0 && (
+        <div className="mt-[2.5vh]">
+          <p className="mb-[1vh] text-center text-[2.3vh] uppercase tracking-[0.2em]" style={{ color: t.suave }}>
+            Público: votá el número de tu finalista · +{PUNTOS_VOTO} por voto
+          </p>
+          <div className="flex flex-wrap justify-center gap-[1vw] text-[2.4vh]">
+            {finalistas.map((f) => (
+              <span key={f.key} className="flex items-center gap-[0.6vw] rounded-full bg-white/10 py-[0.5vh] pl-[0.5vh] pr-[1.2vw]">
+                <span className="flex h-[3.6vh] w-[3.6vh] items-center justify-center rounded-full font-black text-white" style={{ backgroundColor: t.acento }}>{f.numero}</span>
+                <span className="max-w-[12vw] truncate text-white">{f.nombre.split(" ")[0]}</span>
+                <span style={{ color: t.destacado }}>♥ {votos[f.key] ?? 0}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
