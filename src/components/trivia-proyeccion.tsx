@@ -33,6 +33,35 @@ type Finalista = { key: string; nombre: string; grupo?: string | null; puntos: n
 // utils/trivia.ts de la app: si se cambia uno, cambiar el otro).
 const PUNTOS_VOTO = 10;
 
+// En la final no se muestran nombres: cada finalista es un número y un color
+// (igual que COLORES_FINALISTA en utils/trivia.ts de la app). Los nombres se
+// revelan en el podio.
+const COLORES = [
+  { nombre: "Rojo", hex: "#E53935", texto: "#FFFFFF" },
+  { nombre: "Azul", hex: "#1E63E9", texto: "#FFFFFF" },
+  { nombre: "Verde", hex: "#2BB24C", texto: "#FFFFFF" },
+  { nombre: "Amarillo", hex: "#F5C400", texto: "#1A1A1A" },
+  { nombre: "Violeta", hex: "#8E44EF", texto: "#FFFFFF" },
+  { nombre: "Naranja", hex: "#FF7A00", texto: "#FFFFFF" },
+  { nombre: "Rosa", hex: "#FF4FA3", texto: "#FFFFFF" },
+  { nombre: "Celeste", hex: "#29C5F6", texto: "#1A1A1A" },
+  { nombre: "Blanco", hex: "#F2F2F2", texto: "#1A1A1A" },
+  { nombre: "Marrón", hex: "#8D5A3B", texto: "#FFFFFF" },
+];
+const colorDe = (numero: number) => COLORES[(Math.max(1, numero) - 1) % COLORES.length];
+
+function Ficha({ numero, tam }: { numero: number; tam: string }) {
+  const c = colorDe(numero);
+  return (
+    <span
+      className="flex shrink-0 items-center justify-center rounded-full font-black"
+      style={{ width: tam, height: tam, fontSize: `calc(${tam} * 0.5)`, backgroundColor: c.hex, color: c.texto }}
+    >
+      {numero}
+    </span>
+  );
+}
+
 const FORMAS = ["▲", "●", "■", "★"];
 
 // Estilo gráfico Y-TEC / YPF: negro azulado con brillo turquesa y letras
@@ -138,6 +167,8 @@ function Contenido({ vivo, restante, respondieron, finalistas, puntajes, votos =
     // Todos los finalistas en orden: podio (2º · 1º · 3º) y abajo el resto.
     // Si el estado es de una versión vieja de la app (solo `ganador`), se usa ese.
     const lista = vivo.ganadores ?? (vivo.ganador ? [vivo.ganador] : []);
+    // Acá se revelan los nombres, junto al número y color con que se votó.
+    const numeroDe = Object.fromEntries(finalistas.map((f) => [f.key, f.numero ?? 0]));
     const podio = [1, 0, 2].filter((i) => lista[i]);
     const resto = lista.slice(3);
     const ALTURA = ["16vh", "11vh", "7vh"];
@@ -148,7 +179,10 @@ function Contenido({ vivo, restante, respondieron, finalistas, puntajes, votos =
         <div className="mt-[3vh] flex items-end justify-center gap-[2vw]">
           {podio.map((i) => (
             <div key={lista[i].key} className="flex w-[28vw] flex-col items-center">
-              <p className="text-[6vh] leading-none">{MEDALLA[i]}</p>
+              <p className="flex items-center gap-[1vw] text-[6vh] leading-none">
+                {MEDALLA[i]}
+                {!!numeroDe[lista[i].key] && <Ficha numero={numeroDe[lista[i].key]} tam="5vh" />}
+              </p>
               <p
                 className={`mt-[1vh] font-bold leading-tight text-white ${i === 0 ? "animate-pulse text-[5.5vh]" : "text-[4vh]"}`}
                 style={i === 0 ? { textShadow: `0 0 4vh ${t.acento}` } : undefined}
@@ -171,6 +205,7 @@ function Contenido({ vivo, restante, respondieron, finalistas, puntajes, votos =
             {resto.map((g, j) => (
               <div key={g.key} className="flex items-baseline gap-[1vw]">
                 <span className="w-[3vw] text-right font-bold" style={{ color: t.suave }}>{j + 4}º</span>
+                {!!numeroDe[g.key] && <Ficha numero={numeroDe[g.key]} tam="3.2vh" />}
                 <span className="flex-1 truncate text-white">{g.nombre}</span>
                 <span className="font-semibold" style={{ color: t.destacado }}>{g.puntos}</span>
               </div>
@@ -190,16 +225,16 @@ function Contenido({ vivo, restante, respondieron, finalistas, puntajes, votos =
         <p className="text-[18vh] font-bold leading-none text-white">{esFinal ? "Final" : "Juegan todos"}</p>
         {esFinal ? (
           <>
-            <div className="mx-auto mt-[4vh] grid max-w-[85vw] grid-cols-2 gap-x-[4vw] gap-y-[1.2vh] text-left text-[3.2vh]">
+            <div className="mx-auto mt-[4vh] flex max-w-[85vw] flex-wrap justify-center gap-[2.5vw]">
               {finalistas.map((f) => (
-                <div key={f.key} className="flex items-center gap-[1.2vw]">
-                  <span className="flex h-[5vh] w-[5vh] shrink-0 items-center justify-center rounded-full text-[2.8vh] font-black text-white" style={{ backgroundColor: t.acento }}>{f.numero}</span>
-                  <span className="flex-1 truncate text-white">{f.nombre}</span>
+                <div key={f.key} className="flex flex-col items-center gap-[0.8vh]">
+                  <Ficha numero={f.numero ?? 0} tam="11vh" />
+                  <span className="text-[2.4vh] uppercase tracking-[0.15em]" style={{ color: t.suave }}>{colorDe(f.numero ?? 0).nombre}</span>
                   <span className="text-[2.6vh] font-semibold" style={{ color: t.destacado }}>♥ {votos[f.key] ?? 0}</span>
                 </div>
               ))}
             </div>
-            <p className="mt-[4vh] text-[3.2vh]">¿No clasificaste? <b>En cada pregunta, votá el número de tu finalista</b> desde la app: cada voto le suma {PUNTOS_VOTO} puntos.</p>
+            <p className="mt-[4vh] text-[3.2vh]">¿No clasificaste? <b>En cada pregunta, votá un número</b> desde la app: cada voto le suma {PUNTOS_VOTO} puntos a ese finalista.</p>
           </>
         ) : (
           <p className="mt-[3vh] text-[4vh]">Abran la app, entren a su pase y toquen <b>TRIVIA</b>. ¡La primera pregunta está por salir!</p>
@@ -209,6 +244,7 @@ function Contenido({ vivo, restante, respondieron, finalistas, puntajes, votos =
   }
 
   if (vivo.fase === "ranking") {
+    const numeroDe = Object.fromEntries(finalistas.map((f) => [f.key, f.numero ?? 0]));
     return (
       <div className="w-full max-w-[70vw]">
         <p className="mb-[3vh] text-center text-[6vh] font-bold text-white">Ranking · {nombreRonda(vivo.ronda)}</p>
@@ -220,7 +256,14 @@ function Contenido({ vivo, restante, respondieron, finalistas, puntajes, votos =
               style={i === 0 ? { backgroundColor: t.primero } : undefined}
             >
               <span className="w-[4vw] font-bold">{i + 1}</span>
-              <span className="flex-1 truncate">{p.nombre}</span>
+              {vivo.ronda === "final" ? (
+                <span className="flex flex-1 items-center gap-[1vw]">
+                  <Ficha numero={numeroDe[p.key] ?? 0} tam="5vh" />
+                  <span>Nº {numeroDe[p.key] ?? "?"} · {colorDe(numeroDe[p.key] ?? 0).nombre}</span>
+                </span>
+              ) : (
+                <span className="flex-1 truncate">{p.nombre}</span>
+              )}
               {vivo.ronda === "final" ? null : <span className="text-[2.6vh]" style={{ color: t.suave }}>{p.grupo}</span>}
               {vivo.ronda === "final" && !!votos[p.key] && <span className="text-[2.6vh]" style={{ color: i === 0 ? "#fff" : t.destacado }}>♥ {votos[p.key]}</span>}
               <span className="font-bold">{p.puntos}</span>
@@ -287,13 +330,12 @@ function Contenido({ vivo, restante, respondieron, finalistas, puntajes, votos =
       {vivo.ronda === "final" && finalistas.length > 0 && (
         <div className="mt-[2.5vh]">
           <p className="mb-[1vh] text-center text-[2.3vh] uppercase tracking-[0.2em]" style={{ color: t.suave }}>
-            Público: votá el número de tu finalista · +{PUNTOS_VOTO} por voto
+            Público: votá un número desde la app · +{PUNTOS_VOTO} por voto
           </p>
           <div className="flex flex-wrap justify-center gap-[1vw] text-[2.4vh]">
             {finalistas.map((f) => (
               <span key={f.key} className="flex items-center gap-[0.6vw] rounded-full bg-white/10 py-[0.5vh] pl-[0.5vh] pr-[1.2vw]">
-                <span className="flex h-[3.6vh] w-[3.6vh] items-center justify-center rounded-full font-black text-white" style={{ backgroundColor: t.acento }}>{f.numero}</span>
-                <span className="max-w-[12vw] truncate text-white">{f.nombre.split(" ")[0]}</span>
+                <Ficha numero={f.numero ?? 0} tam="4vh" />
                 <span style={{ color: t.destacado }}>♥ {votos[f.key] ?? 0}</span>
               </span>
             ))}
